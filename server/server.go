@@ -1125,6 +1125,7 @@ func (s *Server) handlePublishInternal(w http.ResponseWriter, r *http.Request, v
 	if e != nil {
 		return nil, e.With(t)
 	}
+	upstream := readBoolParam(r, true, "x-upstream", "upstream")
 	if unifiedpush && s.config.VisitorSubscriberRateLimiting && vrate == v { // No rate visitor, see limitRequestsWithTopic
 		// UnifiedPush clients must subscribe before publishing to allow proper subscriber-based rate limiting.
 		// The 5xx response is because some app servers (in particular Mastodon) will remove
@@ -1197,7 +1198,7 @@ func (s *Server) handlePublishInternal(w http.ResponseWriter, r *http.Request, v
 			firebase: firebase,
 			email:    email,
 			call:     call,
-			upstream: !unifiedpush, // UP messages are not sent to upstream
+			upstream: upstream && !unifiedpush, // UP messages are not sent to upstream
 			webPush:  true,
 		})
 		if err != nil {
@@ -2412,6 +2413,9 @@ func (s *Server) transformBodyJSON(next handleFunc) handleFunc {
 		}
 		if m.Firebase != "" {
 			r.Header.Set("X-Firebase", m.Firebase)
+		}
+		if m.Upstream != "" {
+			r.Header.Set("X-Upstream", m.Upstream)
 		}
 		if m.SequenceID != "" {
 			r.Header.Set("X-Sequence-ID", m.SequenceID)

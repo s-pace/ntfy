@@ -2471,6 +2471,12 @@ and the [ntfy Android app](https://github.com/binwiederhier/ntfy-android/release
 
 ## Not released yet
 
+### ntfy server v2.39.0 (UNRELEASED)
+
+**Features:**
+
+* Add `X-Upstream: no` header (also `Upstream`, query parameter `upstream`, JSON field `upstream`) to stop a message from being forwarded to the upstream server, to save upstream rate limits for topics without iOS subscribers ([#1468](https://github.com/binwiederhier/ntfy/issues/1468))
+
 ### ntfy iOS app v1.8.0 (UNRELEASED)
 
 **Features:**

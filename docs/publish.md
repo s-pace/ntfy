@@ -4902,6 +4902,32 @@ to `no`. This will instruct the server not to forward messages to Firebase.
     ]));
     ```
 
+### Disable upstream forwarding
+!!! info
+    This setting only matters if you run your own server with [`upstream-base-url`](config.md#ios-instant-notifications)
+    set. It does not change how messages are delivered to your own subscribers.
+
+If your server is configured to forward [poll requests to an upstream server](config.md#ios-instant-notifications) (needed
+for instant iOS notifications on self-hosted servers), every published message counts against the upstream server's
+rate limits. If you publish to topics that no iOS device subscribes to, you can avoid wasting that quota by setting the 
+`X-Upstream` header (or its alias: `Upstream`) to `no`. This will instruct the server not to forward a poll request 
+to the upstream server for this message.
+
+=== "Command line (curl)"
+    ```
+    curl -H "X-Upstream: no" -d "This message won't be forwarded upstream" mytopic.example.com/mytopic
+    curl -H "Upstream: no" -d "This message won't be forwarded upstream" mytopic.example.com/mytopic
+    ```
+
+=== "HTTP"
+    ``` http
+    POST /mytopic HTTP/1.1
+    Host: ntfy.example.com
+    Upstream: no
+
+    This message won't be forwarded upstream
+    ```
+
 ### UnifiedPush
 !!! info
     This setting is not relevant to users, only to app developers and people interested in [UnifiedPush](https://unifiedpush.org). 
@@ -4996,6 +5022,7 @@ table in their canonical form.
 | `X-Call`        | `Call`                                     | Phone number for [phone calls](#phone-calls)                                                  |
 | `X-Cache`       | `Cache`                                    | Allows disabling [message caching](#message-caching)                                          |
 | `X-Firebase`    | `Firebase`                                 | Allows disabling [sending to Firebase](#disable-firebase)                                     |
+| `X-Upstream`    | `Upstream`                                 | Allows disabling [forwarding to the upstream server](#disable-upstream-forwarding)            |
 | `X-UnifiedPush` | `UnifiedPush`, `up`                        | [UnifiedPush](#unifiedpush) publish option, only to be used by UnifiedPush apps               |
 | `X-Poll-ID`     | `Poll-ID`                                  | Internal parameter, used for [iOS push notifications](config.md#ios-instant-notifications)    |
 | `Authorization` | -                                          | If supported by the server, you can [login to access](#authentication) protected topics       |

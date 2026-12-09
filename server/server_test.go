@@ -3971,6 +3971,60 @@ func TestServer_UpstreamBaseURL_DoNotForwardUnifiedPush(t *testing.T) {
 	})
 }
 
+func TestServer_UpstreamBaseURL_DoNotForwardWithUpstreamNo(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		t.Parallel()
+		upstreamServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			t.Fatal("Messages published with upstream=no should not be forwarded")
+		}))
+		defer upstreamServer.Close()
+
+		c := newTestConfigWithAuthFile(t, databaseURL)
+		c.BaseURL = "http://myserver.internal"
+		c.UpstreamBaseURL = upstreamServer.URL
+		s := newTestServer(t, c)
+
+		// Header, header alias, query parameter and JSON publishing; none should forward to the upstream server
+		response := request(t, s, "PUT", "/mytopic", `hi there`, map[string]string{"X-Upstream": "no"})
+		require.Equal(t, 200, response.Code)
+		response = request(t, s, "PUT", "/mytopic", `hi there`, map[string]string{"Upstream": "no"})
+		require.Equal(t, 200, response.Code)
+		response = request(t, s, "PUT", "/mytopic?upstream=no", `hi there`, nil)
+		require.Equal(t, 200, response.Code)
+		response = request(t, s, "PUT", "/", `{"topic":"mytopic","message":"hi there","upstream":"no"}`, nil)
+		require.Equal(t, 200, response.Code)
+		require.Equal(t, "hi there", toMessage(t, response.Body.String()).Message)
+
+		// Forwarding is done asynchronously, so wait a bit.
+		// This ensures that the t.Fatal above is actually not triggered.
+		time.Sleep(500 * time.Millisecond)
+	})
+}
+
+func TestServer_UpstreamBaseURL_ForwardWithUpstreamYes(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		t.Parallel()
+		forwarded := make(chan struct{}, 1)
+		upstreamServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			forwarded <- struct{}{}
+		}))
+		defer upstreamServer.Close()
+
+		c := newTestConfigWithAuthFile(t, databaseURL)
+		c.BaseURL = "http://myserver.internal"
+		c.UpstreamBaseURL = upstreamServer.URL
+		s := newTestServer(t, c)
+
+		response := request(t, s, "PUT", "/mytopic", `hi there`, map[string]string{"X-Upstream": "yes"})
+		require.Equal(t, 200, response.Code)
+		select {
+		case <-forwarded:
+		case <-time.After(3 * time.Second):
+			t.Fatal("Message should have been forwarded to the upstream server")
+		}
+	})
+}
+
 func TestServer_MessageTemplate(t *testing.T) {
 	forEachBackend(t, func(t *testing.T, databaseURL string) {
 		t.Parallel()
